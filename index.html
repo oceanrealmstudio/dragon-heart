@@ -173,6 +173,11 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1p
 /* 敵方共 6 格，桌機左右對峙排成 12／34／56：左欄 1、3、5 是前排（靠近我方寵物）、
    右欄 2、4、6 是後排，前後排最多各 3 隻。手機上下對峙轉置：後排 2、4、6 在上列、
    前排 1、3、5 在下列（靠近下方我方）。每格位置由 --dc/--dr（桌機）與 --mc/--mr（手機）決定 */
+/* 我方站位顯示（手機與網頁一致）：前排在上列、後排在下列，同一「直行」時
+   寵物前排左上、主角後排左下，文字標示與位置一致 */
+.arena .ally-side{display:flex;flex-direction:column}
+.arena .ally-side .row-front{order:1}
+.arena .ally-side .row-back{order:2}
 .enemy-grid{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr);gap:8px}
 .enemy-grid .slot{grid-column:var(--dc);grid-row:var(--dr)}
 @media(min-width:641px){
@@ -2045,7 +2050,11 @@ function normalizeSave(g){
   p.hp=clamp(p.hp,0,ps.hp);p.mp=clamp(p.mp,0,ps.mp);
  });
  g.active=clamp(g.active||0,0,g.pets.length-1);
- if(g.petRow!=="front"&&g.petRow!=="back"){g.heroRow="front";g.petRow="front"}else g.heroRow=g.heroRow==="back"?"back":"front"; /* 預設主角與夥伴同一排（前排），舊存檔讀取後也改同排 */
+ if(g.petRow!=="front"&&g.petRow!=="back"){g.heroRow="back";g.petRow="front"}else g.heroRow=g.heroRow==="back"?"back":"front";
+ /* 站位修正（一次性）：先前誤把「同一行」做成兩人同站前排，手機版主角跑到右上；
+    正確是同一「直行」——寵物前排（左上）、主角後排（左下）。
+    舊存檔若是兩人同前排就改回主角後・寵物前；標記後玩家在隊伍頁的選擇不再被覆蓋。 */
+ if(!g.formationV2){if(g.heroRow==="front"&&g.petRow==="front")g.heroRow="back";g.formationV2=1}
  g.materials=Object.assign({gel:0,fang:0,scale:0,crystal:0,bone:0,feather:0},g.materials||{});
  Object.keys(MATERIALS).forEach(k=>g.materials[k]=clamp(Math.round(num(g.materials[k])),0,9999));
  g.blessing=["atk","def","exp","gold"].includes(g.blessing)?g.blessing:null;
@@ -2232,7 +2241,7 @@ function newGame(){
  G={name:cleanName(draft.name),gender:draft.gender==="f"?"f":"m",prof:draft.prof,level:1,exp:0,points:{vit:0,str:0,mag:0,def:0,agi:0},freePoints:0,
     gold:150,weapon:0,armor:0,bag:[],equip:{weapon:null,armor:null,acc:null},shopStock:null,shopRefreshCount:0,
     items:{potion:3,mpotion:2,net:5,revive:1,elixir:0},
-    pets:[newPet(draft.starter,1,null)],active:0,heroRow:"front",petRow:"front",seen:{[draft.starter]:1},caught:{[draft.starter]:1},shinySeen:{},shinyCaught:{},
+    pets:[newPet(draft.starter,1,null)],active:0,heroRow:"back",petRow:"front",formationV2:1,seen:{[draft.starter]:1},caught:{[draft.starter]:1},shinySeen:{},shinyCaught:{},
     bestDrop:{},shinyHue:{},unlocked:1,cleared:0,floor:1,step:0,stage10:1,inRun:false,resumeFloor:0,resumeStep:0,kills:0,captures:0,
     materials:{gel:2,fang:1,scale:0,crystal:0,bone:0,feather:0},blessing:null,affliction:null,eventRecent:[],advanced:false,learnedSkills:[],
     daily:null,endless:{wave:1,active:false,best:0},quests:{board:[],active:[],done:0},
@@ -2488,7 +2497,7 @@ function petRow(){return G&&G.petRow==="back"?"back":"front"}
 function setFormation(arg){
  if(screen==="battle")return;
  const [hr,pr]=String(arg).split("-");
- G.heroRow=hr==="back"?"back":"front";G.petRow=pr==="back"?"back":"front";render();
+ G.heroRow=hr==="back"?"back":"front";G.petRow=pr==="back"?"back":"front";G.formationV2=1;render();
  toast(heroRow()===petRow()?`主角與夥伴都站${heroRow()==="front"?"前排":"後排"}（同一排）`:`主角站${heroRow()==="front"?"前排":"後排"}、夥伴站${petRow()==="front"?"前排":"後排"}`);
 }
 function formationPanel(){
@@ -2503,11 +2512,11 @@ function formationPanel(){
  const btn=(arg,label)=>`<button class="btn ${hr+"-"+pr===arg?"sel":""}" data-act="setFormation" data-arg="${arg}">${label}</button>`;
  return `<div class="panel" style="margin-bottom:14px"><h2>站位調整</h2>
   <div class="form-diagram">
-   <div class="form-row"><div class="flabel">後排</div>${rowCards("back")}</div>
    <div class="form-row"><div class="flabel">前排</div>${rowCards("front")}</div>
+   <div class="form-row"><div class="flabel">後排</div>${rowCards("back")}</div>
   </div>
   <div class="row">${btn("front-front","兩人站前排（同一排）")}${btn("back-back","兩人站後排（同一排）")}${btn("back-front","主角後・夥伴前")}${btn("front-back","主角前・夥伴後")}</div>
-  <p class="muted small" style="line-height:1.8;margin-bottom:0">預設主角與夥伴站在同一排（前排）。前排較常被敵人鎖定；後排在前排有隊友存活時，受到的近戰傷害減少 20%，也較少被鎖定。兩人都站後排就沒有人擋，敵人照樣打得到。劍士、僧侶想保護夥伴可以自己站前排、夥伴退後排；法師、弓手、馴獸師血薄，可以主角站後排讓夥伴擋。戰鬥中不能調整，選路或回大廳時再換。</p>
+  <p class="muted small" style="line-height:1.8;margin-bottom:0">預設寵物站前排、主角站後排，兩人同一「直行」（戰鬥畫面寵物在左上、主角在左下，手機與網頁版相同）。前排較常被敵人鎖定；後排在前排有隊友存活時，受到的近戰傷害減少 20%，也較少被鎖定。兩人都站後排就沒有人擋，敵人照樣打得到。劍士、僧侶想保護夥伴可以自己站前排、夥伴退後排；法師、弓手、馴獸師血薄，可以主角站後排讓夥伴擋。戰鬥中不能調整，選路或回大廳時再換。</p>
  </div>`;
 }
 /* ---------- 旅館 ---------- */
@@ -3161,11 +3170,11 @@ function tabDex(){
 function tabHelp(){
  return `<div class="panel"><h2>玩法說明</h2>
  <div style="line-height:1.9">
- <p><b>雙指令回合制：</b>先選人物行動，再選寵物行動，全部依速度順序執行。主角與出戰寵物預設站在同一排（前排），敵人也分前後排。</p>
+ <p><b>雙指令回合制：</b>先選人物行動，再選寵物行動，全部依速度順序執行。主角與出戰寵物一前一後站位（預設寵物前排左上、主角後排左下），敵人也分前後排。</p>
  <p><b>遇敵數量：</b>敵方共 6 格（桌機排成 12／34／56，左欄 1、3、5 是靠近我方寵物的前排、右欄 2、4、6 是後排，前後排最多各 3 隻；手機版後排在上、前排在下靠近我方）。一般戰隨機 1–4 隻（1 隻 20%、2 隻 35%、3 隻 30%、4 隻 15%）；精英戰固定 1 隻<b>精英怪</b>（名字掛「精英・」、紫色外框與★精英徽章、等級 +2 且 HP ×1.35、攻擊/魔力 ×1.15、防禦 ×1.1、速度 ×1.05，可捕捉但成功率 ×0.75，抓到後以一般個體加入、精英強化不保留）加隨機 1–5 隻小怪，共 2–6 隻；首領戰固定 6 隻——首領本人加 5 隻小怪，前後排各 3 隻（每日挑戰與無盡模式頭目波也一樣）。無盡模式非頭目波前 3 波 2–4 隻、第 4 波起 3–5 隻，第 3 波起其中 1 隻是精英怪、其餘是小怪。敵人越多，經驗、金幣與掉落也越多，寶寶與異色的遭遇機會也跟著變多。</p>
  <p><b>自動戰鬥：</b>按一次只自動打一回合，回合結束就自動關閉、不會自己再打下一回合，要再自動就再按一次。AI 優先消耗 MP 放技能，以預估威力最強的招式為第一優先（全體／前排招式以打到的總傷害計算，屬性剋制與收尾也會考量）；MP 不夠放最強的就放付得起的最強一招，完全沒 MP 才普通攻擊。隊友殘血時會先治療。</p>
  <p><b>背景音樂：</b>原創流行風純鋼琴（WebAudio 合成鋼琴音色，旋律為原創、不是現有流行歌曲）。大廳與地城選路是抒情版，進戰鬥會自動換成加快的小調版；右上角「音樂」按鈕可開關。</p>
- <p><b>站位：</b>主角與夥伴預設站在同一排（前排）；在「隊伍」頁可改成兩人站前排、兩人站後排，或一前一後。前排較常被敵人鎖定；後排在前排有隊友存活時受到的近戰傷害減少 20%，兩人都站後排就沒有人擋、敵人照樣打得到。敵方前後排比照我方，共 6 格排成 12／34／56：左欄 1、3、5 是靠近我方寵物的前排、右欄 2、4、6 是後排（手機版後排在上、前排在下靠近我方），前後排最多各 3 隻。我方近戰只能攻擊敵方前排（前排全倒才能打後排）；弓箭、魔法、投擲可打後排。防禦可讓本回合傷害減半。戰鬥中不能換站位。</p>
+ <p><b>站位：</b>預設寵物站前排、主角站後排，兩人同一「直行」（寵物左上、主角左下，手機與網頁版相同）；在「隊伍」頁可改成兩人站前排、兩人站後排，或一前一後。前排較常被敵人鎖定；後排在前排有隊友存活時受到的近戰傷害減少 20%，兩人都站後排就沒有人擋、敵人照樣打得到。敵方前後排比照我方，共 6 格排成 12／34／56：左欄 1、3、5 是靠近我方寵物的前排、右欄 2、4、6 是後排（手機版後排在上、前排在下靠近我方），前後排最多各 3 隻。我方近戰只能攻擊敵方前排（前排全倒才能打後排）；弓箭、魔法、投擲可打後排。防禦可讓本回合傷害減半。戰鬥中不能換站位。</p>
  <p><b>旅館與欠債：</b>大廳的旅館花費金幣讓全隊（含未出戰與倒下的夥伴）HP / MP 全回復，費用隨人物等級調整（基本費等級 × 5＋回復費，回復費依缺少的 HP / MP 計算並乘等級倍率 Lv.1 ×1.0、每升 1 級 +10%）。金幣不夠也照常扣費、金幣會變成負數（欠債），把錢花光也不能免費白住；欠債還清（金幣回到 0 以上）之前不能購買裝備與其他物品，也不能強化、進化、學技能或花錢刷新，打怪、任務獎勵與出售裝備賺到的金幣會先抵債。用自己材料合成、出戰冒險不受影響，所以不會卡死。</p>
  <p><b>屬性相剋：</b>火剋風、風剋地、地剋水、水剋火，剋制 ×1.35、被剋 ×0.72。</p>
  <p><b>背包：</b>大廳的「背包」大選單合併了道具與裝備：道具使用、裝備欄（武器／防具／飾品穿脫）、裝備背包（裝備、強化、出售）與材料都在這裡整備，地城中整備也能進背包。隊伍頁只留站位、寵物、配點與轉職。</p>
@@ -3811,8 +3820,8 @@ function unitCard(u,slotStyle){
 function renderBattle(){updateMusic();
  const allies=allyUnits();
  const pad=(arr,n)=>{const a=arr.map(u=>unitCard(u));while(a.length<n)a.push('<div class="slot empty"></div>');return a.join("")};
- /* 我方左欄主角、右欄夥伴（夥伴靠近敵方）；兩人同排時就在相同一行，一前一後時維持對角站位 */
- const allyRow=r=>["hero","pet"].map(id=>{const u=allies.find(x=>x.id===id);return u&&u.row===r?unitCard(u):'<div class="slot empty"></div>'}).join("");
+ /* 我方同一「直行」：前排在上列、後排在下列（CSS order），每列由左欄開始填——
+    預設寵物前排左上、主角後排左下，手機與網頁版相同，文字標示與位置一致 */
  /* 敵方共 6 格，依格號排 12／34／56：左欄 1、3、5 前排（靠近我方寵物）、右欄 2、4、6 後排，
     前後排最多各 3 隻，enemies 陣列順序就是格號。手機上下對峙轉置：後排在上列、前排在下列靠近我方。
     每格帶桌機（--dc/--dr）與手機（--mc/--mr）座標，CSS 依寬度切換；沒怪的格子留虛線空格 */
@@ -3828,8 +3837,8 @@ function renderBattle(){updateMusic();
  <div class="arena">
   <div class="formation">
    <div class="ally-side"><div class="side-label">我方</div>
-    <div class="rowline ally row-back">${allyRow("back")}</div>
-    <div class="rowline ally row-front">${allyRow("front")}</div>
+    <div class="rowline ally row-back">${pad(allies.filter(u=>u.row==="back"),2)}</div>
+    <div class="rowline ally row-front">${pad(allies.filter(u=>u.row==="front"),2)}</div>
    </div>
    <div class="enemy-side"><div class="side-label" style="text-align:right">敵方</div>
     <div class="enemy-grid">${enemyGrid}</div>
