@@ -451,6 +451,27 @@ body.modal-open{overflow:hidden}
 .skill-detail{margin-top:12px;background:#1c140d;border:1px solid #57432a;border-radius:12px;padding:11px 14px}
 .skill-detail .kv{font-size:.98rem;line-height:1.7}
 .skill-detail .kv b{color:#ffd97a;white-space:nowrap}
+
+/* ===== 響應式審計補丁 2026-12-18（僅 CSS）===== */
+html,body{overflow-x:clip}
+@supports not (overflow:clip){html,body{overflow-x:hidden}}
+img,video,canvas,svg{max-width:100%}
+.formation>*,.rowline>*,.enemy-grid>*,.status-window>*,.hero-preview>*,.hall-grid>*{min-width:0}
+td,th{word-break:break-word}
+@media (min-width:641px){.formation{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (min-width:821px){.status-window{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.95fr)}}
+@media (min-width:1100px){#app{max-width:1160px}}
+@media (max-width:640px){
+  #app{padding-left:10px;padding-right:10px;padding-top:10px}
+  .panel{padding:12px}
+  .arena{padding:10px 8px 8px}
+  .modal-backdrop{padding:12px 10px calc(12px + env(safe-area-inset-bottom,0px))}
+  .modal-window{padding:18px 14px}
+  .hero-preview{grid-template-columns:118px minmax(0,1fr)}
+  .floor-grid{grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}
+  .stage-chip{overflow:hidden;text-overflow:ellipsis}
+  .toast{max-width:92vw}
+}
 </style>
 </head>
 <body>
